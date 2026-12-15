@@ -1,0 +1,9 @@
+[Unit]
+Description=Analyze newly ingested Sonorous LRC and align verified bilingual pairs
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --memory 640m --cpus 1 --user 10001:10001 -v /usr/local/lib/sonorus-lyrics/issue199:/app:ro -w /app -v /home/ubuntu/rhythm-metadata-api/data:/data sonorus-lingua:2.1.1 python -m scripts.lingua_lrc /data/rhythm-v2.sqlite3 /data/lyrics-backups-199 --apply
+TimeoutStartSec=300
