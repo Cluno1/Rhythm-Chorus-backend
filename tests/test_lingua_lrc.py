@@ -44,3 +44,12 @@ def test_same_time_chinese_first_and_cache_invalidation():
     text = ''.join(f'[00:0{i}.00]中文\n[00:0{i}.00]English\n' for i in range(1, 8))
     assert analyze(text, 30000, detect)[0] == text
     assert cache_key('a','b',text,30000) != cache_key('a','b',text+'!',30000)
+
+
+def test_provider_attribution_is_not_an_unpaired_chinese_verse():
+    header = '[00:01.00]词：作者\n[00:02.00]曲：作曲家\n[00:03.00]以下歌词翻译由某平台提供\n'
+    text = SAMPLE.replace('[00:04.00]', header + '[00:04.00]')
+    fixed, info = analyze(text, 30000, detect)
+    assert header in fixed
+    assert info['sections'][0]['delayed'] == 4
+    assert '[00:10.00]第一' in fixed

@@ -16,7 +16,8 @@ from scripts.repair_bilingual_lrc import (
 
 VERSION = "199.1"
 CREDIT = re.compile(
-    r"^(?:(?:lyrics|words|music|written|composed|produced|arranged|translated)(?:\s+by)?|作词|作曲|编曲|制作人|翻译)\s*[:：]", re.I
+    r"^(?:以下歌词翻译由|TME享有本翻译作品|(?:(?:lyrics|words|music|written|composed|produced|arranged|translated)"
+    r"(?:\s+by)?|作词|作曲|词|曲|编曲|制作人|翻译)\s*[:：])", re.I
 )
 SQL = """SELECT source_id,song_id,lyrics_lrc,duration_ms,updated_at,lyrics_updated_at
          FROM v2_music_song_metadata WHERE mode='auto' AND lyrics_mode='auto'
