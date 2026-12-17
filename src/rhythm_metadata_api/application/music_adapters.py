@@ -481,8 +481,10 @@ class FeiniaoAdapter:
 
     def song(self, base_url: str, source_id: str, song_id: str) -> dict:
         payload = self._get(base_url, "get_song_with_source", id=song_id, source=self.upstream_source)
-        qualities = [str(item.get("type")) for item in payload.get("data") or []
-                     if isinstance(item, dict) and item.get("url") and item.get("type") in AUDIO_QUALITIES]
+        qualities = list(dict.fromkeys(
+            str(item.get("type")) for item in payload.get("data") or []
+            if isinstance(item, dict) and item.get("url") and item.get("type") in AUDIO_QUALITIES
+        ))
         return {
             "id": f"{source_id}:{song_id}", "source_id": source_id,
             "external_id": song_id, "qualities": qualities,

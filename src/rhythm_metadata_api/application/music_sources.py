@@ -330,6 +330,13 @@ class MusicSongMetadataWrite(BaseModel):
     qualities: list[Literal["mp3", "m4a", "ogg", "flac"]] = Field(default_factory=list, max_length=4)
     mode: Literal["auto", "manual"] = "auto"
 
+    @field_validator("qualities", mode="before")
+    @classmethod
+    def _dedupe_qualities(cls, value: Any) -> Any:
+        if isinstance(value, list):
+            return list(dict.fromkeys(value))
+        return value
+
 
 class MusicSongLyricsWrite(BaseModel):
     lyrics_lrc: str = Field(min_length=1, max_length=200_000)

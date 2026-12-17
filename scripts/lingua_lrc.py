@@ -11,10 +11,15 @@ import sqlite3
 import unicodedata
 
 from scripts.repair_bilingual_lrc import (
-    HAN, META, STAMP, UNSUPPORTED, digest, fingerprint, save_backup, without_timestamps, write,
+    HAN, META, STAMP, digest, fingerprint, save_backup, without_timestamps, write,
 )
 
-VERSION = "199.1"
+VERSION = "201.1"
+KANA = re.compile(r"[\u3040-\u30ff]")
+HANGUL = re.compile(r"[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]")
+STRUCTURED = re.compile(
+    r"<\d+:|\[bg:|^\[|^<|^\(|^(?:v(?:oice)?[123]|男|女|合唱?|和声)[:：]", re.I
+)
 CREDIT = re.compile(
     r"^(?:以下歌词翻译由|TME享有本翻译作品|(?:(?:lyrics|words|music|written|composed|produced|arranged|translated)"
     r"(?:\s+by)?|作词|作曲|词|曲|编曲|制作人|翻译)\s*[:：])", re.I
@@ -48,19 +53,19 @@ def analyze(lrc, duration, detect=identify):
                 return lrc, {"skip": "untimed"}
             continue
         text = line[stamp.end():].strip()
-        if len(stamp[2]) > 4 or UNSUPPORTED.search(text):
+        if len(stamp[2]) > 4 or STRUCTURED.search(text):
             return lrc, {"skip": "structured"}
         ms = (int(stamp[2])*60 + int(stamp[3]))*1000 + int((stamp[4] or '').ljust(3,'0'))
         if (rows and ms < rows[-1][0]) or (duration and duration > 0 and ms > duration+5000):
             return lrc, {"skip": "timing"}
         if not text or CREDIT.match(text) or (ms == 0 and ' - ' in text):
             kind = '-'
+        elif KANA.search(text) or HANGUL.search(text) or (
+            any(c.isalpha() for c in text) and not HAN.search(text)
+        ):
+            kind = 'F'
         elif HAN.search(text):
             kind = 'H'
-        elif any(c.isalpha() for c in text) and all(
-            'LATIN' in unicodedata.name(c,'') for c in text if c.isalpha()
-        ):
-            kind = 'L'
         else:
             kind = '-'
         rows.append((ms,kind,index,stamp,text))
@@ -69,17 +74,17 @@ def analyze(lrc, duration, detect=identify):
     info = {"sections": []}
     i = 0
     while i < len(rows):
-        if rows[i][1] != 'L':
+        if rows[i][1] != 'F':
             i += 1
             continue
         start = i
         pairs = []
-        while i < len(rows) and rows[i][1] == 'L':
+        while i < len(rows) and rows[i][1] == 'F':
             if i+1 == len(rows) or rows[i+1][1] != 'H':
                 i += 1
                 continue
             a,b = rows[i:i+2]
-            if (a[0] < b[0] and i+2 < len(rows) and rows[i+2][1] == 'L'
+            if (a[0] < b[0] and i+2 < len(rows) and rows[i+2][1] == 'F'
                     and rows[i+2][0] != b[0]):
                 i += 1
                 break
@@ -89,13 +94,13 @@ def analyze(lrc, duration, detect=identify):
             continue
         if start and rows[start-1][1] == 'H' and rows[start-1][0] == rows[start][0]:
             continue
-        if rows[i-1][1] == 'L' and rows[i-2][1] == 'H' and rows[i-2][0] == rows[i-1][0]:
+        if rows[i-1][1] == 'F' and rows[i-2][1] == 'H' and rows[i-2][0] == rows[i-1][0]:
             continue
         delayed = sum(a[0] < b[0] for a,b in pairs)
         if delayed and (delayed < 3 or delayed*2 < len(pairs)):
             continue
         languages = [detect(' '.join(pair[side][4] for pair in pairs)) for side in (0,1)]
-        if languages != ['EN','ZH']:
+        if not languages[0] or languages[0] == 'ZH' or languages[1] != 'ZH':
             info['skip'] = 'language'
             info.setdefault('other_languages', []).append(languages)
             continue

@@ -1274,3 +1274,24 @@ def test_首页推荐只为酷我实例建池_网易实例的歌单路由返回4
         assert client.get("/v2/music/sources/netease/playlists/77", headers=AUTH).status_code == 404
         assert not [api for host, api in hosts if host == "netease.example.org"]
         assert ("music.xn--q35am7h.site", "playlist_home") in hosts
+
+
+def test_duplicate_qualities_are_deduplicated() -> None:
+    adapter = FeiniaoAdapter(fetch=lambda _url: {
+        "data": [
+            {"type": "flac", "url": "https://car-er.kuwo.cn/a.flac"},
+            {"type": "flac", "url": "https://car-er.kuwo.cn/b.flac"},
+            {"type": "mp3", "url": "https://car-er.kuwo.cn/a.mp3"},
+            {"type": "ogg", "url": "https://car-er.kuwo.cn/a.ogg"},
+            {"type": "m4a", "url": "https://car-er.kuwo.cn/a.m4a"},
+        ],
+        "pic": "",
+    })
+    assert adapter.song("https://example.org/", "feiniao", "188716074")["qualities"] == [
+        "flac", "mp3", "ogg", "m4a"
+    ]
+    body = MusicSongMetadataWrite(
+        title="老人と海", artists=["ヨルシカ"],
+        qualities=["flac", "flac", "mp3", "ogg", "m4a"],
+    )
+    assert body.qualities == ["flac", "mp3", "ogg", "m4a"]
